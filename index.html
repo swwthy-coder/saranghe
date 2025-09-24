@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>탭해보세요(스트레스 해소에 좋아요)</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #0f172a;    /* slate-900 */
+      --text: #e5e7eb;     /* gray-200 */
+      --accent: #60a5fa;   /* blue-400 */
+      --danger: #f87171;   /* red-400 */
+      --flash: rgba(255,255,255,0.35);
+      --gold: #fbbf24;
+      --vignette: rgba(220, 38, 38, 0.25); /* red-600 @ 25% */
+    }
+    html, body { height: 100%; }
+    body {
+      margin: 0; background: radial-gradient(1000px 540px at 50% -10%, #111a32, var(--bg));
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Apple SD Gothic Neo, Noto Sans KR, "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
+      color: var(--text); display: grid; place-items: center;
+      user-select: none; -webkit-user-select: none; touch-action: manipulation;
+    }
+    .app {
+      width: min(700px, 94vw); padding: 18px; border-radius: 20px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.02));
+      box-shadow: 0 10px 40px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    h1 { font-size: 20px; margin: 0; letter-spacing: 0.2px; font-weight: 700; color: #f3f4f6; }
+
+    .stats { display: flex; gap: 10px; flex-wrap: wrap; align-items:center; }
+    .badge { background: #111827; border: 1px solid rgba(255,255,255,0.08); padding: 8px 12px; border-radius: 999px; font-size: 14px; }
+
+    .arena { position: relative; margin-top: 14px; background: #0b1220; border-radius: 18px; overflow: hidden;
+             border: 1px solid rgba(255,255,255,0.08); }
+    .arena-inner { position: relative; aspect-ratio: 1/1; width: 100%; display: grid; place-items: center; }
+
+    /* Target images layered */
+    .stack { position: relative; display: grid; place-items: center; }
+    .stack img { max-width: min(78%, 440px); width: 100%; height: auto; display: block; -webkit-user-drag: none; user-drag: none; }
+    #targetBase { filter: drop-shadow(0 18px 30px rgba(0,0,0,0.55)); transition: transform 80ms ease, filter 120ms ease, opacity 140ms ease; }
+    #targetHit { position:absolute; inset:0; margin:auto; opacity:0; transition: opacity 160ms ease; filter: drop-shadow(0 18px 30px rgba(0,0,0,0.55)) saturate(1.4) contrast(1.1); }
+
+    /* Red tint + squash if no alt image */
+    .impact { transform: scale(0.92) rotate(-2deg); filter: drop-shadow(0 10px 22px rgba(0,0,0,0.55)) saturate(1.35) hue-rotate(-12deg) contrast(1.2); }
+
+    .controls { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; align-items:center; }
+    button, label.upload { background: #111827; color: var(--text); border: 1px solid rgba(255,255,255,0.08);
+      padding: 10px 14px; border-radius: 12px; font-size: 14px; cursor: pointer;
+      transition: transform 80ms ease, background 120ms ease, border-color 120ms ease; }
+    button:hover, label.upload:hover { transform: translateY(-1px); }
+    button:active, label.upload:active { transform: translateY(0); }
+
+    input[type="number"] { width: 100px; padding: 10px 12px; border-radius: 12px; background:#0f172a; color: var(--text);
+      border: 1px solid rgba(255,255,255,0.1); font-size:14px; }
+
+    .damage-total { font-size: 40px; font-weight: 800; color: var(--danger); text-shadow: 0 3px 12px rgba(248,113,113,0.45); }
+    .row { display:flex; align-items:center; justify-content:space-between; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
+
+    .floating-dmg { position: absolute; font-weight: 800; pointer-events: none; color: #fecaca; /* red-200 */
+      text-shadow: 0 2px 10px rgba(0,0,0,0.6); will-change: transform, opacity; }
+
+    /* Flash overlay */
+    .flash { position:absolute; inset:0; background: radial-gradient(ellipse at center, var(--flash), rgba(255,255,255,0) 60%); opacity:0; pointer-events:none; transition: opacity 100ms ease; }
+
+    /* Red vignette overlay */
+    .vignette { position:absolute; inset:0; pointer-events:none; opacity:0; transition: opacity 160ms ease; mix-blend-mode: multiply;
+      background: radial-gradient(ellipse at center, rgba(0,0,0,0) 40%, var(--vignette) 80%); }
+
+    /* Comic speedlines */
+    .speedlines { position:absolute; inset:0; pointer-events:none; opacity:0; mix-blend-mode: screen;
+      background: repeating-conic-gradient(from 0deg,
+        rgba(255,255,255,0.25) 0deg 6deg,
+        rgba(255,255,255,0) 6deg 12deg);
+      -webkit-mask-image: radial-gradient(circle at center, rgba(0,0,0,1) 0 60%, rgba(0,0,0,0) 60% 100%);
+              mask-image: radial-gradient(circle at center, rgba(0,0,0,1) 0 60%, rgba(0,0,0,0) 60% 100%);
+      transform: scale(0.9) rotate(0deg);
+    }
+
+    @keyframes spinburst { 0%{opacity:0.9; transform: scale(0.9) rotate(0deg);} 100%{opacity:0; transform: scale(1.1) rotate(90deg);} }
+
+    /* Screen shake (강화) */
+    @keyframes shake { 0%{transform:translate(0,0)} 20%{transform:translate(6px,-4px)} 40%{transform:translate(-6px,3px)} 60%{transform:translate(4px,2px)} 80%{transform:translate(-3px,-2px)} 100%{transform:translate(0,0)} }
+    .shake { animation: shake 150ms linear; }
+
+    /* Explosion */
+    .explosion { position:absolute; width:220px; height:220px; border-radius:50%;
+      background: radial-gradient(circle, #fff 0%, #ffd166 25%, #f97316 45%, rgba(249,115,22,0.0) 60%);
+      opacity:0; transform: scale(0.2); pointer-events:none; filter: blur(1px);
+      left:50%; top:50%; translate:-50% -50%; }
+    @keyframes boom { 0%{opacity:0.95; transform: scale(0.2);} 60%{opacity:0.85; transform: scale(1.15);} 100%{opacity:0; transform: scale(1.7);} }
+
+    .particle { position:absolute; width:10px; height:10px; border-radius:50%; background: var(--gold); pointer-events:none; }
+    @keyframes fly { to { transform: translate(var(--dx), var(--dy)) scale(0.2); opacity: 0; } }
+
+    /* Hide native file input */
+    input[type="file"] { display: none; }
+
+    .hidden { display:none !important; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>탭해보세요(스트레스 해소에 좋아요) 👊</h1>
+      <div class="stats">
+        <span class="badge">총 데미지: <span id="damageTotal" class="damage-total">0</span></span>
+        <span class="badge">한 번 터치 = +1</span>
+        <span class="badge">목표 데미지: <strong id="goalLabel">50</strong></span>
+      </div>
+    </header>
+
+    <div class="arena" id="arenaBox">
+      <div class="arena-inner" id="arena">
+        <div class="flash" id="flash"></div>
+        <div class="vignette" id="vignette"></div>
+        <div class="speedlines" id="speedlines"></div>
+        <div class="stack">
+          <img id="targetBase" alt="타겟" src="https://images.unsplash.com/photo-1541534401786-2077eed87a72?q=80&w=800&auto=format&fit=crop" />
+          <img id="targetHit" alt="타격 시 이미지" src="" />
+        </div>
+        <div id="explosion" class="explosion hidden"></div>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="controls">
+        <button id="resetBtn">리셋</button>
+        <label class="upload" for="fileInput">내 이미지로 바꾸기</label>
+        <input id="fileInput" type="file" accept="image/*" />
+        <label class="upload" for="fileInputHit">맞았을 때 이미지</label>
+        <input id="fileInputHit" type="file" accept="image/*" />
+      </div>
+      <div class="controls">
+        <span class="badge">목표 설정</span>
+        <input id="thresholdInput" type="number" min="1" step="1" value="50" />
+        <button id="applyGoal">적용</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 상태
+    let total = 0;
+    let exploded = false;
+    let explodeAt = 50; // 목표 데미지
+
+    const targetBase = document.getElementById('targetBase');
+    const targetHit = document.getElementById('targetHit');
+    const arena = document.getElementById('arena');
+    const arenaBox = document.getElementById('arenaBox');
+    const flash = document.getElementById('flash');
+    const vignette = document.getElementById('vignette');
+    const speedlines = document.getElementById('speedlines');
+    const explosion = document.getElementById('explosion');
+
+    const totalEl = document.getElementById('damageTotal');
+    const goalLabel = document.getElementById('goalLabel');
+
+    const resetBtn = document.getElementById('resetBtn');
+    const fileInput = document.getElementById('fileInput');
+    const fileInputHit = document.getElementById('fileInputHit');
+    const thresholdInput = document.getElementById('thresholdInput');
+    const applyGoalBtn = document.getElementById('applyGoal');
+
+    function updateUI() {
+      totalEl.textContent = total.toLocaleString();
+      goalLabel.textContent = explodeAt;
+    }
+
+    function spawnFloatingDamage(x, y, value) {
+      const el = document.createElement('div');
+      el.className = 'floating-dmg';
+      el.textContent = `+${value}`;
+      arena.appendChild(el);
+      const rect = arena.getBoundingClientRect();
+      const startX = x - rect.left;
+      const startY = y - rect.top;
+      el.style.left = startX + 'px';
+      el.style.top = startY + 'px';
+      el.style.opacity = '1';
+      el.style.transform = 'translate(-50%, -50%) scale(1)';
+
+      const duration = 720; // 조금 더 오래
+      const start = performance.now();
+      function tick(t) {
+        const p = Math.min(1, (t - start) / duration);
+        const dy = -44 * p;
+        el.style.transform = `translate(-50%, calc(-50% + ${dy}px)) scale(${1 + p*0.25})`;
+        el.style.opacity = String(1 - p);
+        if (p < 1) requestAnimationFrame(tick); else el.remove();
+      }
+      requestAnimationFrame(tick);
+    }
+
+    function showFlash() {
+      flash.style.opacity = '1';
+      clearTimeout(flash._t);
+      flash._t = setTimeout(() => flash.style.opacity = '0', 120);
+    }
+
+    function showVignette() {
+      vignette.style.opacity = '1';
+      clearTimeout(vignette._t);
+      vignette._t = setTimeout(() => vignette.style.opacity = '0', 200);
+    }
+
+    function showSpeedlines() {
+      speedlines.style.animation = 'none';
+      // reflow to restart animation
+      void speedlines.offsetWidth;
+      speedlines.style.animation = 'spinburst 220ms ease-out';
+    }
+
+    function screenShake() {
+      arenaBox.classList.add('shake');
+      clearTimeout(arenaBox._t);
+      arenaBox._t = setTimeout(() => arenaBox.classList.remove('shake'), 160);
+    }
+
+    function vibrate(pattern) {
+      if (navigator.vibrate) {
+        try { navigator.vibrate(pattern); } catch (_) {}
+      }
+    }
+
+    function hitVisual() {
+      // 대체 이미지가 있으면 조금 더 오래 보이기
+      if (targetHit.src && targetHit.src !== window.location.href && targetHit.src !== '') {
+        targetHit.style.opacity = '1';
+        clearTimeout(targetHit._t);
+        targetHit._t = setTimeout(() => targetHit.style.opacity = '0', 260); // 260ms
+      } else {
+        // 없으면 붉은 톤/스쿼시 효과
+        targetBase.classList.add('impact');
+        clearTimeout(targetBase._t);
+        targetBase._t = setTimeout(() => targetBase.classList.remove('impact'), 140);
+      }
+      showFlash();
+      showVignette();
+      showSpeedlines();
+      screenShake();
+      vibrate(20); // 모바일 진동
+    }
+
+    function createParticles(n=28) {
+      const rect = arena.getBoundingClientRect();
+      const cx = rect.width/2, cy = rect.height/2;
+      for (let i=0;i<n;i++) {
+        const p = document.createElement('div');
+        p.className = 'particle';
+        p.style.left = cx + 'px';
+        p.style.top = cy + 'px';
+        const angle = Math.random()*Math.PI*2;
+        const dist = 120 + Math.random()*140;
+        const dx = Math.cos(angle)*dist + 'px';
+        const dy = Math.sin(angle)*dist + 'px';
+        p.style.setProperty('--dx', dx);
+        p.style.setProperty('--dy', dy);
+        p.style.transform = 'translate(-50%, -50%)';
+        arena.appendChild(p);
+        p.style.animation = `fly ${520+Math.random()*520}ms ease-out forwards`;
+        setTimeout(()=>p.remove(), 1400);
+      }
+    }
+
+    function explode() {
+      exploded = true;
+      // 숨김
+      targetBase.style.opacity = '0';
+      targetHit.style.opacity = '0';
+      // 중심 폭발 이펙트
+      explosion.classList.remove('hidden');
+      explosion.style.animation = 'boom 560ms ease-out';
+      createParticles(32);
+      screenShake();
+      showFlash();
+      vibrate([40, 60, 40, 80]); // 폭발 패턴
+      setTimeout(()=>{ explosion.classList.add('hidden'); }, 600);
+    }
+
+    function tryExplode() {
+      if (!exploded && total >= explodeAt) {
+        explode();
+      }
+    }
+
+    function onHit(e) {
+      if (exploded) return; // 더 이상 데미지 안 쌓임
+      e.preventDefault();
+      total += 1; // 고정 +1
+      updateUI();
+      hitVisual();
+      spawnFloatingDamage(e.clientX, e.clientY, 1);
+      tryExplode();
+    }
+
+    // 포인터 이벤트
+    targetBase.addEventListener('pointerdown', onHit);
+    targetHit.addEventListener('pointerdown', onHit);
+
+    // 리셋
+    resetBtn.addEventListener('click', () => {
+      total = 0; exploded = false; updateUI();
+      targetBase.style.opacity = '1';
+      targetHit.style.opacity = '0';
+    });
+
+    // 이미지 교체 (기본)
+    fileInput.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      targetBase.src = url;
+    });
+
+    // 맞았을 때 대체 이미지
+    fileInputHit.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      targetHit.src = url;
+    });
+
+    // 목표 적용
+    applyGoalBtn.addEventListener('click', () => {
+      const v = parseInt(thresholdInput.value, 10);
+      if (!Number.isFinite(v) || v < 1) return alert('목표 데미지는 1 이상의 숫자로 입력하세요.');
+      explodeAt = v; updateUI();
+      if (total >= explodeAt && !exploded) explode();
+    });
+
+    updateUI();
+  </script>
+</body>
+</html>
